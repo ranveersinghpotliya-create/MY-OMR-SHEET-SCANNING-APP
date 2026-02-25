@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>OMR Sheet Scanner</title>
+    <style>
+        #loading {
+            position: fixed;
+            inset: 0;
+            background-color: #f9fafb;
+            color: #1f2937;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: system-ui, -apple-system, sans-serif;
+            z-index: 99999;
+            transition: opacity 0.5s ease;
+        }
+        .spinner {
+            width: 40px; height: 40px; border: 4px solid #e5e7eb;
+            border-top: 4px solid #3b82f6; border-radius: 50%;
+            animation: spin 1s linear infinite; margin-bottom: 1rem;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        canvas { max-width: 100%; height: auto; border-radius: 0.5rem; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-[100dvh] flex flex-col font-sans">
+
+    <div id="loading">
+        <div class="spinner"></div>
+        <h2 style="font-size: 1.25rem; font-weight: 600;">Loading OMR Scanner...</h2>
+        <p style="color: #6b7280; font-size: 0.875rem; margin-top: 0.5rem;">Downloading OpenCV.js engine (this may take a moment)</p>
+    </div>
+
+    <header class="bg-white shadow-sm sticky top-0 z-30 px-4 py-3 flex items-center justify-between border-b border-gray-200">
+        <div class="flex items-center gap-2">
+            <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+            <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">Smart OMR</h1>
+        </div>
+        <span class="text-xs font-mono bg-blue-100 text-blue-800 px-2 py-1 rounded-full">Vision Powered</span>
+    </header>
+
+    <main class="flex-1 w-full max-w-3xl mx-auto p-4 flex flex-col gap-6">
+        
+        <section class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+            <h2 class="font-semibold text-lg mb-2 flex items-center gap-2">
+                <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                Answer Key
+            </h2>
+            <p class="text-xs text-gray-500 mb-3">Format: comma separated. E.g. A, B, C, D</p>
+            <input type="text" id="answer-key" value="A, B, C, D, A" class="w-full bg-gray-50 border border-gray-300 text-gray-900 rounded-lg p-3 outline-none focus:ring-2 focus:ring-blue-500 font-mono" placeholder="Enter answer key (A, B, C, D)">
+        </section>
+
+        <section class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 text-center">
+            <input type="file" id="image-upload" accept="image/*" capture="environment" class="hidden">
+            <button onclick="document.getElementById('image-upload').click()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-4 px-4 rounded-lg flex flex-col items-center justify-center gap-2 transition-colors">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                <span>Scan OMR Sheet (Camera / Gallery)</span>
+            </button>
+            <div class="mt-4 text-xs text-gray-500 text-left space-y-1 bg-blue-50 p-3 rounded-lg border border-blue-100">
+                <p class="font-semibold text-blue-800">For best results:</p>
+                <p>• Keep the sheet flat and well-lit.</p>
+                <p>• Ensure all 4 corners of the questions block are visible.</p>
+                <p>• Completely fill the bubbles using dark ink/pencil.</p>
+            </div>
+        </section>
+
+        <section id="results-section" class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 hidden">
+            <div class="flex justify-between items-center mb-4 pb-4 border-b border-gray-100">
+                <h2 class="font-semibold text-lg">Scan Results</h2>
+                <div class="text-2xl font-bold text-green-600" id="score-display">0/0</div>
+            </div>
+            
+            <div class="relative bg-gray-100 rounded-lg overflow-hidden border border-gray-300">
+                <img id="image-src" class="hidden" alt="Source">
+                <canvas id="canvas-output" class="w-full block"></canvas>
+            </div>
+
+            <div id="processing-log" class="mt-4 text-sm font-mono text-gray-600 whitespace-pre-wrap bg-gray-50 p-3 rounded border border-gray-200"></div>
+        </section>
+
+    </main>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://docs.opencv.org/4.8.0/opencv.js"></script>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const els = {
+                loading: document.getElementById('loading'),
+                uploadInput: document.getElementById('image-upload'),
+                imgSrc: document.getElementById('image-src'),
+                canvasOutput: document.getElementById('canvas-output'),
+                resultsSection: document.getElementById('results-section'),
+                scoreDisplay: document.getElementById('score-display'),
+                log: document.getElementById('processing-log'),
+                answerKey: document.getElementById('answer-key')
+            };
+
+            // Options map to convert indices to letters
+            const OPTIONS = ['A', 'B', 'C', 'D', 'E'];
+
+            function log(msg) {
+                els.log.textContent = msg + '\n';
+                console.log(msg);
+            }
+
+            // Wait for OpenCV to initialize
+            const checkOpenCV = setInterval(() => {
+                if (typeof cv !== 'undefined' && typeof cv.Mat !== 'undefined') {
+                    clearInterval(checkOpenCV);
+                    log('OpenCV.js Engine Ready.');
+                    els.loading.style.opacity = '0';
+                    setTimeout(() => els.loading.style.display = 'none', 500);
+                }
+            }, 500);
+
+            // Handle Image Upload
+            els.uploadInput.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    els.resultsSection.classList.remove('hidden');
+                    log('Loading image...');
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        els.imgSrc.src = event.target.result;
+                    };
+                    reader.readAsDataURL(e.target.files[0]);
+                }
+            });
+
+            // Process image once loaded
+            els.imgSrc.addEventListener('load', () => {
+                try {
+                    processOMR();
+                } catch (err) {
+                    log('Error processing image: ' + err.message);
+                    console.error(err);
+                }
+            });
+
+            function processOMR() {
+                log('Processing started...');
+                
+                // Read Answer Key
+                const expectedAnswers = els.answerKey.value.split(',').map(s => s.trim().toUpperCase());
+                if (expectedAnswers.length === 0 || expectedAnswers[0] === '') {
+                    alert("Please provide a valid answer key.");
+                    return;
+                }
+
+                // 1. Read Image into OpenCV Mat
+                let src = cv.imread(els.imgSrc);
+                
+                // Scale down for performance and consistent processing
+                const MAX_WIDTH = 800;
+                let scaleRatio = 1;
+                if (src.cols > MAX_WIDTH) {
+                    scaleRatio = MAX_WIDTH / src.cols;
+                    let newSize = new cv.Size(MAX_WIDTH, Math.round(src.rows * scaleRatio));
+                    cv.resize(src, src, newSize, 0, 0, cv.INTER_AREA);
+                }
+
+                let gray = new cv.Mat();
+                let blurred = new cv.Mat();
+                let edged = new cv.Mat();
+                let thresh = new cv.Mat();
+
+                // 2. Pre-processing: Grayscale -> Blur -> Canny Edges -> Threshold
+                cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY, 0);
+                cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0, 0, cv.BORDER_DEFAULT);
+                cv.Canny(blurred, edged, 75, 200);
+                
+                // Adaptive threshold to handle different lighting
+                cv.adaptiveThreshold(gray, thresh, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, cv.THRESH_BINARY_INV, 11, 2);
+
+                // 3. Find Contours (Looking for bubbles)
+                let contours = new cv.MatVector();
+                let hierarchy = new cv.Mat();
+                cv.findContours(thresh, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE);
+
+                let bubbles = [];
+                
+                // 4. Filter contours to find circles (bubbles)
+                for (let i = 0; i < contours.size(); ++i) {
+                    let cnt = contours.get(i);
+                    let rect = cv.boundingRect(cnt);
+                    let aspectRatio = rect.width / rect.height;
+                    
+                    // Filter logic: Must be somewhat square (circle), and of reasonable size
+                    if (rect.width >= 15 && rect.height >= 15 && aspectRatio >= 0.8 && aspectRatio <= 1.2) {
+                        bubbles.push(rect);
+                    }
+                }
+
+                log(`Found ${bubbles.length} potential bubbles.`);
+
+                if (bubbles.length === 0) {
+                    log('Error: Could not detect any bubbles. Please retake the photo in better lighting.');
+                    cv.imshow('canvas-output', src);
+                    src.delete(); gray.delete(); blurred.delete(); edged.delete(); thresh.delete(); contours.delete(); hierarchy.delete();
+                    return;
+                }
+
+                // 5. Group bubbles into Rows (Questions)
+                // Sort by Y coordinate first
+                bubbles.sort((a, b) => a.y - b.y);
+                
+                let rows = [];
+                let currentRow = [bubbles[0]];
+                
+                // Group items with similar Y coordinates into the same row
+                const ROW_TOLERANCE = 15; 
+                for (let i = 1; i < bubbles.length; i++) {
+                    if (Math.abs(bubbles[i].y - bubbles[i-1].y) < ROW_TOLERANCE) {
+                        currentRow.push(bubbles[i]);
+                    } else {
+                        rows.push(currentRow);
+                        currentRow = [bubbles[i]];
+                    }
+                }
+                rows.push(currentRow);
+
+                // Ensure we only process rows that have multiple options (e.g., 4 or 5 choices)
+                // Assuming standard 4 options (A, B, C, D)
+                rows = rows.filter(row => row.length >= 2); 
+
+                log(`Detected ${rows.length} questions.`);
+
+                let score = 0;
+                let questionsProcessed = 0;
+
+                // 6. Evaluate Each Row
+                rows.forEach((row, qIndex) => {
+                    if (qIndex >= expectedAnswers.length) return; // Ignore extra rows not in key
+
+                    // Sort bubbles in this row by X coordinate (Left to Right: A, B, C, D)
+                    row.sort((a, b) => a.x - b.x);
+
+                    let markedBubbleIndex = -1;
+                    let maxPixels = 0;
+
+                    // Find which bubble is filled most
+                    row.forEach((bubble, bIndex) => {
+                        // Extract region of interest from the thresholded image
+                        let rect = new cv.Rect(bubble.x, bubble.y, bubble.width, bubble.height);
+                        let roi = thresh.roi(rect);
+                        
+                        // Count non-zero (white pixels in our inverted binary image = marked by user)
+                        let totalPixels = cv.countNonZero(roi);
+                        
+                        if (totalPixels > maxPixels) {
+                            maxPixels = totalPixels;
+                            markedBubbleIndex = bIndex;
+                        }
+                        roi.delete();
+                    });
+
+                    // We assume a certain threshold to ensure it's actually marked, not just noise
+                    let isMarked = maxPixels > (row[0].width * row[0].height * 0.4); // At least 40% filled
+
+                    let expectedChar = expectedAnswers[qIndex];
+                    let expectedIndex = OPTIONS.indexOf(expectedChar);
+                    
+                    if (isMarked && markedBubbleIndex !== -1) {
+                        questionsProcessed++;
+                        let isCorrect = (markedBubbleIndex === expectedIndex);
+                        if (isCorrect) score++;
+
+                        // Draw results on original image
+                        row.forEach((bubble, bIndex) => {
+                            let color = [200, 200, 200, 255]; // Default gray
+                            let thickness = 2;
+
+                            if (bIndex === markedBubbleIndex) {
+                                color = isCorrect ? [0, 255, 0, 255] : [255, 0, 0, 255]; // Green if right, Red if wrong
+                                thickness = 3;
+                            } else if (bIndex === expectedIndex) {
+                                color = [0, 255, 0, 255]; // Highlight the correct one in green anyway
+                                thickness = 2;
+                            }
+
+                            let center = new cv.Point(bubble.x + bubble.width/2, bubble.y + bubble.height/2);
+                            cv.circle(src, center, bubble.width/2, color, thickness);
+                        });
+                    }
+                });
+
+                // 7. Update UI
+                els.scoreDisplay.textContent = `${score}/${expectedAnswers.length}`;
+                els.scoreDisplay.className = `text-2xl font-bold ${score === expectedAnswers.length ? 'text-green-600' : 'text-blue-600'}`;
+                
+                log(`Processing complete. Score: ${score}/${expectedAnswers.length}`);
+
+                // Render output to canvas
+                cv.imshow('canvas-output', src);
+
+                // Cleanup memory to prevent memory leaks in the browser
+                src.delete(); gray.delete(); blurred.delete(); edged.delete(); thresh.delete(); contours.delete(); hierarchy.delete();
+            }
+        });
+    </script>
+</body>
+</html>
